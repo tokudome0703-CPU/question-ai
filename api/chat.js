@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     }));
 
     const host = 'generativelanguage' + '.googleapis.com';
-    const path = '/v1beta/models/gemini-2.5-flash:generateContent?key=';
+　　　const path = '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=';
     const response = await fetch('https://' + host + path + apiKey, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
