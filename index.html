@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>質問を質問で返すAI</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; background: #f7f7f8; }
+    h1 { font-size: 1.2rem; }
+    #chat { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: 360px; overflow-y: auto; margin-bottom: 12px; }
+    .msg { margin: 8px 0; padding: 10px 14px; border-radius: 12px; max-width: 80%; line-height: 1.5; }
+    .user { background: #007bff; color: #fff; margin-left: auto; }
+    .ai { background: #eee; color: #222; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+    button { padding: 10px 18px; border: none; border-radius: 6px; background: #111; color: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>質問を質問で返すAI</h1>
+  <div id="chat">
+    <div class="msg ai">今日はどんなことを一緒に考えたいですか？</div>
+  </div>
+  <form id="form">
+    <input id="input" type="text" placeholder="質問や悩みを入力..." required />
+    <button type="submit">送信</button>
+  </form>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+
+    function addMsg(text, role) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function generateQuestionReply(text) {
+      const clean = text.replace(/[？?！!。]+$/g, '');
+      if (text.includes('なぜ') || text.includes('理由')) {
+        return `逆に、あなた自身は「${clean}」のいちばん大きな原因は何だと思いますか？`;
+      }
+      if (text.includes('どうすれば') || text.includes('方法') || text.includes('作り方')) {
+        return `「${clean}」を実現したとき、最初にクリアしたい条件は何ですか？`;
+      }
+      if (text.includes('おすすめ') || text.includes('どれ')) {
+        return `選ぶうえで、絶対に譲れないポイントを1つだけ挙げるとしたら何ですか？`;
+      }
+      const patterns = [
+        `そもそも、なぜ「${clean}」が気になっているのでしょうか？`,
+        `「${clean}」について、今の時点であなたなりの仮説はありますか？`,
+        `もし制約が一切ないとしたら、「${clean}」をどうしたいですか？`
+      ];
+      return patterns[Math.floor(Math.random() * patterns.length)];
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      addMsg(text, 'user');
+      input.value = '';
+      setTimeout(() => {
+        addMsg(generateQuestionReply(text), 'ai');
+      }, 300);
+    });
+  </script>
+</body>
+</html>
+
