@@ -10,13 +10,14 @@
     h1 { font-size: 1.2rem; margin: 0; }
     .clear-btn { padding: 6px 12px; font-size: 0.8rem; background: #e5e7eb; color: #374151; border: none; border-radius: 6px; cursor: pointer; }
     .clear-btn:hover { background: #d1d5db; }
-    #chat { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: 380px; overflow-y: auto; margin-bottom: 12px; display: flex; flex-direction: column; }
-    .msg { margin: 6px 0; padding: 10px 14px; border-radius: 12px; max-width: 80%; line-height: 1.5; word-wrap: break-word; }
+    #chat { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: 400px; overflow-y: auto; margin-bottom: 12px; display: flex; flex-direction: column; }
+    .msg { margin: 6px 0; padding: 10px 14px; border-radius: 12px; max-width: 80%; line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; }
     .user { background: #007bff; color: #fff; align-self: flex-end; }
     .ai { background: #eee; color: #222; align-self: flex-start; }
     form { display: flex; gap: 8px; }
     input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
     button[type="submit"] { padding: 10px 18px; border: none; border-radius: 6px; background: #111; color: #fff; cursor: pointer; font-weight: bold; }
+    button[type="submit"]:disabled { background: #9ca3af; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -27,19 +28,19 @@
   <div id="chat"></div>
   <form id="form">
     <input id="input" type="text" placeholder="質問や悩みを入力..." required />
-    <button type="submit">送信</button>
+    <button type="submit" id="sendBtn">送信</button>
   </form>
 
   <script>
-    const STORAGE_KEY = 'question_ai_history_v1';
+    const STORAGE_KEY = 'question_ai_history_v2';
     const DEFAULT_MSG = { text: '今日はどんなことを一緒に考えたいですか？', role: 'ai' };
 
     const chat = document.getElementById('chat');
     const form = document.getElementById('form');
     const input = document.getElementById('input');
+    const sendBtn = document.getElementById('sendBtn');
     const clearBtn = document.getElementById('clearBtn');
 
-    // 本人の端末から履歴を読み込む（なければ初期メッセージ）
     let history = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || [DEFAULT_MSG];
 
     function renderMsg(text, role) {
@@ -48,6 +49,7 @@
       div.textContent = text;
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
+      return div;
     }
 
     function addMsg(text, role) {
@@ -56,37 +58,42 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
     }
 
-    // 画面起動時に保存された履歴を復元
     history.forEach(item => renderMsg(item.text, item.role));
 
-    function generateQuestionReply(text) {
-      const clean = text.replace(/[？?！!。]+$/g, '');
-      if (text.includes('なぜ') || text.includes('理由')) {
-        return `逆に、あなた自身は「${clean}」のいちばん大きな原因は何だと思いますか？`;
-      }
-      if (text.includes('どうすれば') || text.includes('方法') || text.includes('作り方')) {
-        return `「${clean}」を実現したとき、最初にクリアしたい条件は何ですか？`;
-      }
-      if (text.includes('おすすめ') || text.includes('どれ')) {
-        return `選ぶうえで、絶対に譲れないポイントを1つだけ挙げるとしたら何ですか？`;
-      }
-      const patterns = [
-        `そもそも、なぜ「${clean}」が気になっているのでしょうか？`,
-        `「${clean}」について、今の時点であなたなりの仮説はありますか？`,
-        `もし制約が一切ないとしたら、「${clean}」をどうしたいですか？`
-      ];
-      return patterns[Math.floor(Math.random() * patterns.length)];
-    }
-
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = input.value.trim();
       if (!text) return;
+
       addMsg(text, 'user');
       input.value = '';
-      setTimeout(() => {
-        addMsg(generateQuestionReply(text), 'ai');
-      }, 300);
+      input.disabled = true;
+      sendBtn.disabled = true;
+
+      const loadingDiv = renderMsg('考え中...', 'ai');
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: history })
+        });
+        const data = await res.json();
+        loadingDiv.remove();
+
+        if (!res.ok) {
+          addMsg('エラー: ' + (data.error || '通信に失敗しました'), 'ai');
+        } else {
+          addMsg(data.reply, 'ai');
+        }
+      } catch (err) {
+        loadingDiv.remove();
+        addMsg('通信エラーが発生しました。もう一度お試しください。', 'ai');
+      } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+      }
     });
 
     clearBtn.addEventListener('click', () => {
